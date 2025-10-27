@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Web</title>
+    <!-- Carga de Tailwind CSS para el estilizado -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuración personalizada de Tailwind */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .calculator-grid {
+            /* Estilos de cuadrícula para los botones */
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            padding: 1rem;
+        }
+        .display {
+            /* Estilo del área de visualización */
+            min-height: 5rem;
+            word-break: break-all;
+            text-align: right;
+            line-height: 1;
+        }
+        .btn {
+            /* Estilos base para todos los botones */
+            width: 100%;
+            padding: 1.25rem;
+            font-size: 1.5rem;
+            font-weight: 500;
+            border-radius: 9999px; /* Botones redondos */
+            transition: transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        /* Estilos específicos para tipos de botones */
+        .btn-number {
+            background-color: #ffffff;
+            color: #1f2937;
+        }
+        .btn-number:hover {
+            background-color: #f3f4f6;
+        }
+        .btn-operator {
+            background-color: #facc15; /* Amarillo */
+            color: #1f2937;
+        }
+        .btn-operator:hover {
+            background-color: #eab308;
+        }
+        .btn-clear {
+            background-color: #ef4444; /* Rojo */
+            color: white;
+        }
+        .btn-clear:hover {
+            background-color: #dc2626;
+        }
+        /* Estilo para el botón de igual (=) */
+        .btn-equal {
+            background-color: #10b981; /* Verde */
+            color: white;
+            grid-column: span 2;
+            border-radius: 9999px; /* Asegurar que sea redondo aunque sea más largo */
+        }
+        .btn-equal:hover {
+            background-color: #059669;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-white rounded-3xl shadow-2xl p-6 w-full max-w-sm mx-4 sm:mx-auto">
+        <!-- Título -->
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-4">Calculadora</h1>
+
+        <!-- Pantalla de la calculadora -->
+        <div class="bg-gray-100 p-4 rounded-xl mb-4 shadow-inner display">
+            <!-- Valor de la operación anterior (pequeño) -->
+            <div id="previous-operand" class="text-gray-500 text-xl h-6"></div>
+            <!-- Valor actual (grande) -->
+            <div id="current-operand" class="text-gray-900 text-5xl font-light h-16 flex items-end justify-end">0</div>
+        </div>
+
+        <!-- Botones de la calculadora -->
+        <div class="calculator-grid">
+            <!-- Fila 1: Funciones especiales -->
+            <button class="btn btn-clear" data-action="clear">AC</button>
+            <button class="btn btn-operator" data-action="sign">+/-</button>
+            <button class="btn btn-operator" data-action="percent">%</button>
+            <button class="btn btn-operator" data-action="sqrt">√</button>
+
+            <!-- Fila 2: 7, 8, 9, División -->
+            <button class="btn btn-number" data-number>7</button>
+            <button class="btn btn-number" data-number>8</button>
+            <button class="btn btn-number" data-number>9</button>
+            <button class="btn btn-operator" data-action="divide">/</button>
+
+            <!-- Fila 3: 4, 5, 6, Multiplicación -->
+            <button class="btn btn-number" data-number>4</button>
+            <button class="btn btn-number" data-number>5</button>
+            <button class="btn btn-number" data-number>6</button>
+            <button class="btn btn-operator" data-action="multiply">*</button>
+
+            <!-- Fila 4: 1, 2, 3, Resta -->
+            <button class="btn btn-number" data-number>1</button>
+            <button class="btn btn-number" data-number>2</button>
+            <button class="btn btn-number" data-number>3</button>
+            <button class="btn btn-operator" data-action="subtract">-</button>
+
+            <!-- Fila 5: 0, Punto decimal, Igual, Suma -->
+            <button class="btn btn-number" data-number>0</button>
+            <button class="btn btn-number" data-action="decimal">.</button>
+            <button class="btn btn-equal" data-action="equals">=</button>
+            <button class="btn btn-operator" data-action="add">+</button>
+        </div>
+    </div>
+
+    <script>
+        // Lógica de la Calculadora en JavaScript
+
+        // 1. Selección de elementos del DOM
+        const previousOperandTextElement = document.getElementById('previous-operand');
+        const currentOperandTextElement = document.getElementById('current-operand');
+        const calculator = document.querySelector('.calculator-grid');
+
+        // 2. Clase principal de la Calculadora
+        class Calculator {
+            constructor(previousOperandTextElement, currentOperandTextElement) {
+                this.previousOperandTextElement = previousOperandTextElement;
+                this.currentOperandTextElement = currentOperandTextElement;
+                this.clear(); // Iniciar con el estado limpio
+            }
+
+            // Limpia todos los valores y resetea el estado
+            clear() {
+                this.currentOperand = '0';
+                this.previousOperand = '';
+                this.operation = undefined;
+                this.isResult = false; // Bandera para saber si el valor actual es un resultado
+            }
+
+            // Agrega un dígito o el punto decimal al operando actual
+            appendNumber(number) {
+                // Si es un resultado, el nuevo número inicia un nuevo cálculo
+                if (this.isResult) {
+                    this.currentOperand = number === '.' ? '0.' : number;
+                    this.isResult = false;
+                    return;
+                }
+
+                if (number === '.' && this.currentOperand.includes('.')) return; // Evitar múltiples puntos
+                
+                // Si el valor actual es solo '0', lo reemplaza con el número, a menos que sea un punto
+                if (this.currentOperand === '0' && number !== '.') {
+                    this.currentOperand = number.toString();
+                } else {
+                    this.currentOperand = this.currentOperand.toString() + number.toString();
+                }
+            }
+
+            // Selecciona la operación (ej. +, -, *, /)
+            chooseOperation(operation) {
+                if (this.currentOperand === '') return;
+                
+                // Si ya hay una operación pendiente, calcula el resultado primero
+                if (this.previousOperand !== '') {
+                    this.compute();
+                }
+
+                this.operation = operation;
+                this.previousOperand = this.currentOperand; // Mueve el operando actual al anterior
+                this.currentOperand = ''; // Limpia el operando actual para la nueva entrada
+                this.isResult = false;
+            }
+
+            // Realiza el cálculo
+            compute() {
+                let computation;
+                const prev = parseFloat(this.previousOperand);
+                const current = parseFloat(this.currentOperand);
+
+                // Si no hay números válidos, no hace nada
+                if (isNaN(prev) || isNaN(current)) return;
+
+                switch (this.operation) {
+                    case '+':
+                        computation = prev + current;
+                        break;
+                    case '-':
+                        computation = prev - current;
+                        break;
+                    case '*':
+                        computation = prev * current;
+                        break;
+                    case '/':
+                        computation = prev / current;
+                        break;
+                    default:
+                        return;
+                }
+
+                // Asegurar que el resultado sea un número finito
+                if (!isFinite(computation)) {
+                    this.currentOperand = "Error";
+                } else {
+                    this.currentOperand = computation.toString();
+                }
+
+                this.operation = undefined;
+                this.previousOperand = '';
+                this.isResult = true; // Marca que el valor actual es un resultado
+            }
+
+            // Maneja operaciones de función (raíz cuadrada, porcentaje, cambio de signo)
+            handleFunction(action) {
+                let current = parseFloat(this.currentOperand);
+                if (isNaN(current)) return;
+
+                switch (action) {
+                    case 'sqrt':
+                        if (current < 0) {
+                            this.currentOperand = "Error: Número negativo";
+                        } else {
+                            this.currentOperand = Math.sqrt(current).toString();
+                        }
+                        break;
+                    case 'percent':
+                        // Calcula el porcentaje (divide entre 100)
+                        this.currentOperand = (current / 100).toString();
+                        break;
+                    case 'sign':
+                        // Cambia el signo
+                        this.currentOperand = (current * -1).toString();
+                        break;
+                }
+                this.isResult = true; // El resultado es un valor computado
+            }
+
+            // Formatea el número con separador de miles si es necesario
+            getDisplayNumber(number) {
+                const stringNumber = number.toString();
+                
+                // Manejar errores
+                if (stringNumber === "Error" || stringNumber.startsWith("Error")) return stringNumber;
+                
+                const integerDigits = parseFloat(stringNumber.split('.')[0]);
+                const decimalDigits = stringNumber.split('.')[1];
+                let integerDisplay;
+
+                if (isNaN(integerDigits)) {
+                    integerDisplay = '';
+                } else {
+                    // Usar toLocaleString para formato de miles
+                    integerDisplay = integerDigits.toLocaleString('es', { maximumFractionDigits: 0 });
+                }
+
+                if (decimalDigits != null) {
+                    return `${integerDisplay}.${decimalDigits}`;
+                } else {
+                    return integerDisplay;
+                }
+            }
+
+            // Actualiza la visualización en la pantalla
+            updateDisplay() {
+                this.currentOperandTextElement.innerText = this.getDisplayNumber(this.currentOperand);
+
+                if (this.operation != null && this.previousOperand !== '') {
+                    // Muestra el operando anterior y la operación en la línea superior
+                    this.previousOperandTextElement.innerText = 
+                        `${this.getDisplayNumber(this.previousOperand)} ${this.operation}`;
+                } else {
+                    this.previousOperandTextElement.innerText = '';
+                }
+            }
+        }
+
+        // 3. Inicialización y Event Listeners
+
+        const calculatorInstance = new Calculator(previousOperandTextElement, currentOperandTextElement);
+
+        // Listener para todos los botones de la cuadrícula
+        calculator.addEventListener('click', e => {
+            const target = e.target;
+            
+            // Si el clic no fue en un botón, ignorar
+            if (!target.classList.contains('btn')) return;
+
+            // 3.1 Manejo de números
+            if (target.dataset.number != null) {
+                calculatorInstance.appendNumber(target.innerText);
+            }
+
+            // 3.2 Manejo de punto decimal
+            if (target.dataset.action === 'decimal') {
+                 calculatorInstance.appendNumber('.');
+            }
+
+            // 3.3 Manejo de operadores (+, -, *, /)
+            if (['add', 'subtract', 'multiply', 'divide'].includes(target.dataset.action)) {
+                // Mapear la acción a su símbolo
+                const symbolMap = {
+                    'add': '+', 'subtract': '-', 'multiply': '*', 'divide': '/'
+                };
+                calculatorInstance.chooseOperation(symbolMap[target.dataset.action]);
+            }
+            
+            // 3.4 Manejo del botón AC (Clear All)
+            if (target.dataset.action === 'clear') {
+                calculatorInstance.clear();
+            }
+
+            // 3.5 Manejo de funciones (Igual, Raíz Cuadrada, Porcentaje, Cambio de Signo)
+            if (target.dataset.action === 'equals') {
+                calculatorInstance.compute();
+            }
+
+            if (['sqrt', 'percent', 'sign'].includes(target.dataset.action)) {
+                calculatorInstance.handleFunction(target.dataset.action);
+            }
+
+            // Después de cualquier acción, actualiza la visualización
+            calculatorInstance.updateDisplay();
+        });
+
+        // Inicializa la pantalla
+        calculatorInstance.updateDisplay();
+
+    </script>
+</body>
+</html>
